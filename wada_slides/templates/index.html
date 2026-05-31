@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>和田歯科 スライド自動生成</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Hiragino Sans", "Meiryo", sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: #0B1F3A;
+      color: #C8A96A;
+      padding: 16px 24px;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 0.05em;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.1);
+      padding: 40px;
+      width: 100%;
+      max-width: 520px;
+    }
+    #drop-zone {
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 16px;
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: #0B1F3A;
+      background: #f5f7fa;
+    }
+    .drop-icon { font-size: 40px; margin-bottom: 10px; }
+    .drop-main { font-size: 15px; color: #333; margin-bottom: 6px; }
+    .drop-hint { font-size: 12px; color: #aaa; }
+    #file-info {
+      background: #f5f7fa;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 16px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── 短縮モードトグル ── */
+    .mode-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      background: #fafafa;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .mode-toggle:hover { background: #f5f7fa; }
+    .mode-toggle.active { border-color: #C8A96A; background: #fffbf0; }
+    .toggle-switch {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #ccc;
+      border-radius: 22px;
+      transition: background 0.2s;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 16px; width: 16px;
+      left: 3px; top: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-slider { background: #C8A96A; }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+    .mode-label { font-size: 13px; color: #444; line-height: 1.4; flex: 1; }
+    .mode-label strong { color: #0B1F3A; display: block; font-size: 14px; margin-bottom: 2px; }
+    .mode-badge {
+      font-size: 11px; font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #C8A96A;
+      color: white;
+      display: none;
+      flex-shrink: 0;
+    }
+    .mode-toggle.active .mode-badge { display: inline; }
+    /* ── ここまで ── */
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      background: #0B1F3A;
+      color: #C8A96A;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: opacity 0.2s;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn:not(:disabled):hover { opacity: 0.85; }
+    .btn-secondary {
+      background: transparent;
+      color: #0B1F3A;
+      border: 2px solid #0B1F3A;
+      margin-top: 12px;
+    }
+    .steps { margin-bottom: 20px; }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .step:last-child { border-bottom: none; }
+    .step-icon {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      border: 2px solid #ddd;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; color: #bbb;
+      flex-shrink: 0;
+      transition: all 0.3s;
+    }
+    .step.active .step-icon {
+      border-color: #0B1F3A; color: #0B1F3A;
+      animation: spin 1.2s linear infinite;
+    }
+    .step.done .step-icon {
+      border-color: #27AE60; background: #27AE60; color: white;
+    }
+    .step-label { font-size: 14px; color: #555; }
+    .step.active .step-label { font-weight: bold; color: #0B1F3A; }
+    .step.done .step-label { color: #27AE60; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-bar {
+      background: #e0e0e0; border-radius: 4px; height: 6px; margin-bottom: 8px;
+    }
+    #progress-fill {
+      background: #C8A96A; height: 6px; border-radius: 4px;
+      width: 0%; transition: width 0.6s ease;
+    }
+    #progress-message { font-size: 12px; color: #999; text-align: right; }
+    #short-badge-progress {
+      display: none;
+      font-size: 11px; font-weight: bold;
+      background: #fffbf0; color: #b8893a;
+      border: 1px solid #C8A96A;
+      border-radius: 4px;
+      padding: 3px 10px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .result-box {
+      border-radius: 8px; padding: 20px; margin-bottom: 16px; text-align: center;
+    }
+    .result-box.success { background: #e8f5e9; }
+    .result-box.error-box { background: #fdecea; }
+    .result-icon { font-size: 36px; margin-bottom: 10px; }
+    #done-filename { font-size: 14px; color: #1a1a1a; font-weight: bold; margin-bottom: 14px; }
+    #error-message { font-size: 14px; color: #c0392b; line-height: 1.5; margin-bottom: 14px; }
+    .btn-download {
+      display: inline-block; padding: 10px 28px;
+      background: #0B1F3A; color: #C8A96A;
+      border-radius: 8px; text-decoration: none;
+      font-weight: bold; font-size: 14px;
+    }
+    .btn-download:hover { opacity: 0.85; }
+    #log-box {
+      font-size: 11px; color: #888;
+      background: #f8f8f8;
+      border: 1px solid #eee;
+      border-radius: 6px;
+      padding: 8px 10px;
+      max-height: 90px;
+      overflow-y: auto;
+      margin-top: 8px;
+      line-height: 1.5;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>&#x1F9B7; 和田歯科 スライド自動生成</header>
+  <main>
+    <div class="card">
+
+      <!-- idle -->
+      <div id="idle-section">
+        <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+          <div class="drop-icon">&#x1F4C1;</div>
+          <div class="drop-main">動画をここにドロップ<br>または クリックして選択</div>
+          <div class="drop-hint">MP4 / MOV / AVI / MKV / M4V</div>
+          <input type="file" id="file-input" accept=".mp4,.mov,.avi,.mkv,.m4v" hidden>
+        </div>
+        <div id="file-info">
+          <span style="font-size:20px">&#x1F3AC;</span>
+          <span id="file-name" style="font-weight:bold"></span>
+          <span id="file-size" style="color:#aaa;font-size:12px"></span>
+        </div>
+
+        <!-- 短縮モードトグル -->
+        <label class="mode-toggle" id="mode-toggle-label">
+          <label class="toggle-switch" onclick="event.stopPropagation()">
+            <input type="checkbox" id="short-mode-chk">
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="mode-label">
+            <strong>&#x26A1; 短縮モード</strong>
+            最初の 1 チャンクのみ処理（クロップ確認・動作テスト用）
+          </span>
+          <span class="mode-badge">ON</span>
+        </label>
+
+        <button class="btn" id="generate-btn" disabled>スライドを生成する</button>
+      </div>
+
+      <!-- processing -->
+      <div id="progress-section" style="display:none">
+        <div id="short-badge-progress">&#x26A1; 短縮モード実行中（最初の 1 チャンクのみ）</div>
+        <div class="steps">
+          <div class="step" id="step-1">
+            <div class="step-icon">1</div>
+            <div class="step-label">動画を分割・アップロード</div>
+          </div>
+          <div class="step" id="step-2">
+            <div class="step-icon">2</div>
+            <div class="step-label">Geminiで内容を解析</div>
+          </div>
+          <div class="step" id="step-3">
+            <div class="step-icon">3</div>
+            <div class="step-label">フレーム抽出 &amp; PowerPoint生成</div>
+          </div>
+        </div>
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <div id="progress-message">処理中...</div>
+        <div id="log-box"></div>
+      </div>
+
+      <!-- done -->
+      <div id="done-section" style="display:none">
+        <div class="result-box success">
+          <div class="result-icon">&#x2705;</div>
+          <div id="done-filename"></div>
+          <a id="download-link" href="#" class="btn-download">&#x1F4E5; ダウンロード</a>
+        </div>
+        <button class="btn btn-secondary" id="restart-btn">別の動画を処理する</button>
+      </div>
+
+      <!-- error -->
+      <div id="error-section" style="display:none">
+        <div class="result-box error-box">
+          <div class="result-icon">&#x274C;</div>
+          <div id="error-message"></div>
+        </div>
+        <button class="btn btn-secondary" id="retry-btn">もう一度試す</button>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    var currentFile  = null;
+    var pollTimer    = null;
+    var currentJobId = null;
+
+    // ── 短縮モードトグルの見た目同期 ──
+    var chk         = document.getElementById("short-mode-chk");
+    var toggleLabel = document.getElementById("mode-toggle-label");
+    chk.addEventListener("change", function() {
+      toggleLabel.classList.toggle("active", chk.checked);
+    });
+    // label クリックでチェックを切り替え
+    toggleLabel.addEventListener("click", function(e) {
+      if (e.target === chk || e.target.closest(".toggle-switch")) return;
+      chk.checked = !chk.checked;
+      chk.dispatchEvent(new Event("change"));
+    });
+
+    function show(id) {
+      ["idle-section","progress-section","done-section","error-section"].forEach(function(s) {
+        document.getElementById(s).style.display = (s === id) ? "block" : "none";
+      });
+    }
+
+    function setStep(num, status) {
+      var el = document.getElementById("step-" + num);
+      if (!el) return;
+      el.classList.remove("active","done");
+      var icon = el.querySelector(".step-icon");
+      if (status === "active") { el.classList.add("active"); icon.textContent = "↻"; }
+      else if (status === "done") { el.classList.add("done"); icon.textContent = "✓"; }
+      else { icon.textContent = String(num); }
+    }
+
+    function showError(msg) {
+      stopPolling();
+      document.getElementById("error-message").textContent = msg;
+      show("error-section");
+      document.getElementById("generate-btn").disabled = false;
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    // ── ファイル選択 ──
+    var dropZone    = document.getElementById("drop-zone");
+    var fileInput   = document.getElementById("file-input");
+    var generateBtn = document.getElementById("generate-btn");
+
+    function setFile(file) {
+      currentFile = file;
+      document.getElementById("file-name").textContent = file.name;
+      document.getElementById("file-size").textContent =
+        "(" + (file.size / 1024 / 1024).toFixed(1) + " MB)";
+      document.getElementById("file-info").style.display = "flex";
+      generateBtn.disabled = false;
+    }
+
+    dropZone.addEventListener("dragover",  function(e) { e.preventDefault(); dropZone.classList.add("drag-over"); });
+    dropZone.addEventListener("dragleave", function()  { dropZone.classList.remove("drag-over"); });
+    dropZone.addEventListener("drop",      function(e) {
+      e.preventDefault(); dropZone.classList.remove("drag-over");
+      if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", function(e) {
+      if (e.target.files[0]) setFile(e.target.files[0]);
+    });
+
+    // ── 生成ボタン ──
+    generateBtn.addEventListener("click", async function() {
+      if (!currentFile) return;
+      generateBtn.disabled = true;
+
+      var isShort = chk.checked;
+
+      show("progress-section");
+      document.getElementById("short-badge-progress").style.display = isShort ? "block" : "none";
+      setStep(1, "active");
+      document.getElementById("progress-message").textContent = "動画をサーバーに送信中...";
+      document.getElementById("log-box").style.display  = "none";
+      document.getElementById("log-box").innerHTML = "";
+
+      // FormData に short_mode を含める
+      var fd = new FormData();
+      fd.append("video",      currentFile);
+      fd.append("short_mode", isShort ? "true" : "false");
+
+      var jobId;
+      try {
+        var resp = await fetch("/upload", { method: "POST", body: fd });
+        var data = await resp.json();
+        if (!resp.ok) { showError(data.error || "アップロードに失敗しました"); return; }
+        jobId = data.job_id;
+      } catch(e) {
+        showError("サーバーに接続できませんでした"); return;
+      }
+
+      currentJobId = jobId;
+      setStep(1, "done");
+      setStep(2, "active");
+      document.getElementById("progress-fill").style.width = "33%";
+
+      // ── ステータスポーリング（2秒ごと）──
+      pollTimer = setInterval(async function() {
+        try {
+          var r   = await fetch("/status/" + jobId);
+          var job = await r.json();
+
+          // ログ更新
+          if (job.logs && job.logs.length > 0) {
+            var lb = document.getElementById("log-box");
+            lb.style.display = "block";
+            lb.innerHTML = job.logs.map(function(l) {
+              return "<div>" + l.replace(/&/g,"&amp;").replace(/</g,"&lt;") + "</div>";
+            }).join("");
+            lb.scrollTop = lb.scrollHeight;
+          }
+          if (job.message) {
+            document.getElementById("progress-message").textContent = job.message;
+          }
+
+          // ステップ推定（ログの内容から）
+          var msg = job.message || "";
+          if (msg.includes("[3/4]") || msg.includes("[4/4]") ||
+              msg.includes("フレーム") || msg.includes("PPTX") || msg.includes("PowerPoint")) {
+            setStep(2,"done"); setStep(3,"active");
+            document.getElementById("progress-fill").style.width = "75%";
+          } else if (msg.includes("[2/4]") || msg.includes("Gemini") || msg.includes("チャンク")) {
+            setStep(2,"active");
+            document.getElementById("progress-fill").style.width = "50%";
+          }
+
+          if (job.status === "done") {
+            stopPolling();
+            [1,2,3].forEach(function(n) { setStep(n,"done"); });
+            document.getElementById("progress-fill").style.width = "100%";
+            document.getElementById("done-filename").textContent = job.message || "生成完了";
+            var link = document.getElementById("download-link");
+            link.href     = "/download/" + job.pptx;
+            link.download = job.pptx;
+            setTimeout(function() { show("done-section"); }, 400);
+          } else if (job.status === "error") {
+            showError(job.message || "処理中にエラーが発生しました");
+          }
+        } catch(e) {
+          showError("サーバーとの通信に失敗しました");
+        }
+      }, 2000);
+    });
+
+    // ── リセット ──
+    document.getElementById("restart-btn").addEventListener("click", function() {
+      stopPolling();
+      currentFile = null; currentJobId = null;
+      fileInput.value = "";
+      document.getElementById("file-info").style.display = "none";
+      generateBtn.disabled = true;
+      [1,2,3].forEach(function(n) { setStep(n,""); });
+      document.getElementById("progress-fill").style.width = "0%";
+      chk.checked = false;
+      toggleLabel.classList.remove("active");
+      show("idle-section");
+    });
+    document.getElementById("retry-btn").addEventListener("click", function() {
+      stopPolling();
+      show("idle-section");
+    });
+  </script>
+</body>
+</html>

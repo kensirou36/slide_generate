@@ -1,0 +1,5 @@
+.env
+output_slides/
+__pycache__/
+*.pyc
+.DS_Store
